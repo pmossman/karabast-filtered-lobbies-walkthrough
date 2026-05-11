@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Karabast — Filtered Lobbies walkthrough</title>
+    <style>
+        :root {
+            --bg: #0b1218;
+            --panel: #131e26;
+            --panel-2: #1a2832;
+            --border: rgba(255, 255, 255, 0.08);
+            --text: #e8edf1;
+            --muted: #9aa9b5;
+            --accent: #66e5ff;
+            --warn: #ff9c70;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+        a { color: var(--accent); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        header {
+            padding: 3rem 2rem 2rem;
+            text-align: center;
+            background: radial-gradient(ellipse at top, #1f3a4a, transparent 70%);
+            border-bottom: 1px solid var(--border);
+        }
+        header h1 { margin: 0 0 0.5rem; font-size: 2.25rem; letter-spacing: 0.02em; font-weight: 600; }
+        header .sub { color: var(--muted); font-size: 1.05rem; }
+        main { max-width: 980px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+        section { margin: 3rem 0; padding-top: 1rem; border-top: 1px solid var(--border); }
+        section:first-of-type { border-top: 0; padding-top: 0; }
+        section h2 { font-size: 1.4rem; margin: 0 0 0.4rem; font-weight: 600; }
+        section h2 .step { color: var(--muted); font-weight: 400; margin-right: 0.5rem; }
+        section p { color: var(--text); margin: 0.5rem 0; }
+        section p.lede { color: var(--muted); font-size: 1.02rem; }
+        figure { margin: 1.25rem 0 0; }
+        figure img { display: block; width: 100%; max-width: 100%; border-radius: 6px; border: 1px solid var(--border); }
+        figure figcaption { margin-top: 0.5rem; color: var(--muted); font-size: 0.85rem; text-align: center; }
+        ul.notes { color: var(--muted); margin: 0.5rem 0 0 0; padding-left: 1.25rem; }
+        ul.notes li { margin: 0.25rem 0; }
+        code, kbd { background: var(--panel-2); padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.92em; color: #cce5ff; }
+        .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); font-size: 0.8rem; margin-right: 0.4rem; }
+        .toc { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem 1.5rem; margin: 1rem 0 0; }
+        .toc h3 { margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--muted); font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+        .toc ol { margin: 0; padding-left: 1.3rem; color: var(--text); }
+        .toc ol li { margin: 0.2rem 0; }
+        footer { color: var(--muted); text-align: center; padding: 2rem 1rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Filtered Lobbies</h1>
+        <div class="sub">An opponent-archetype filter declared at lobby creation, enforced at join time.</div>
+    </header>
+    <main>
+        <section>
+            <h2>What this feature does</h2>
+            <p class="lede">
+                A pivot from the earlier queue-side
+                <a href="https://pmossman.github.io/karabast-opp-prefs-walkthrough/" target="_blank" rel="noopener">Opponent Match Preferences</a>
+                proposal. Instead of the matchmaking queue silently filtering pairings, the host of a public lobby
+                declares which opponent leader / base archetypes they're willing to face. A joiner picks a deck
+                <em>before</em> being admitted; the server checks their deck against the host's filter and either lets
+                them in or rejects with a clear reason. Private and unfiltered public lobbies are unchanged.
+            </p>
+            <p class="lede">
+                Most of the archetype-picker UI from the earlier proposal is reused — the filter shape, the leader / base
+                tile rendering, the bulk-toggle controls — but the integration point moved from the matchmaking-queue
+                form to the create-lobby form and the lobby browser.
+            </p>
+            <div class="toc">
+                <h3>Walkthrough</h3>
+                <ol>
+                    <li>Host — the create-lobby form</li>
+                    <li>Host — Manage Opponent Preferences modal</li>
+                    <li>Browser — filtered lobby on the homepage</li>
+                    <li>Browser — Allowed Archetypes detail modal</li>
+                    <li>Joiner — Join Filtered Lobby modal</li>
+                    <li>Joiner — saved-deck dropdown with match-aware items</li>
+                    <li>Joiner — new deck link / JSON fallback</li>
+                    <li>Joiner — rejection from a mismatching deck</li>
+                </ol>
+            </div>
+        </section>
+
+        <section>
+            <h2><span class="step">1.</span>Host — the create-lobby form</h2>
+            <p>
+                The existing <strong>Public</strong> / <strong>Private</strong> radio gains a third option:
+                <strong>Public (Filtered)</strong>. Selecting it reveals a <em>Manage Opponent Preferences</em>
+                button alongside a count of how many archetypes are currently active. The submit button stays
+                disabled until at least one archetype is enabled.
+            </p>
+            <figure>
+                <img src="screenshots/01-create-form-default.png" alt="Create lobby form with default Public radio" />
+                <figcaption>Default — Public is selected; create flow is unchanged for unfiltered lobbies</figcaption>
+            </figure>
+            <figure>
+                <img src="screenshots/02-create-form-filtered.png" alt="Public (Filtered) selected, Manage button visible" />
+                <figcaption>Public (Filtered) selected — the Manage button and active-archetype count appear</figcaption>
+            </figure>
+            <ul class="notes">
+                <li>Preferences live in <code>localStorage</code> (key: <code>matchPreferences</code>). The create endpoint snapshots the enabled archetypes into the lobby at submit time.</li>
+                <li>Private lobbies cannot carry a filter — the BE rejects an <code>archetypeFilter</code> in the body when <code>isPrivate</code> is true.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2><span class="step">2.</span>Host — Manage Opponent Preferences modal</h2>
+            <p>
+                Clicking <em>Manage Opponent Preferences</em> opens a modal that wraps the same archetype editor
+                used by the prior matchmaking-filter proposal: add / remove / per-archetype enable toggles, bulk
+                enable / disable, the rich leader + base picker. The standalone <code>/OpponentPreferences</code>
+                page is gone — its body was extracted into a reusable editor component used inside this modal.
+            </p>
+            <figure>
+                <img src="screenshots/03-manage-modal.png" alt="Manage Opponent Preferences modal open" />
+                <figcaption>Five archetypes across the supported variants — leader-only, aspect, unique base, Force common</figcaption>
+            </figure>
+            <ul class="notes">
+                <li>The modal is rendered via <code>&lt;Portal&gt;</code> so it escapes any transform-creating ancestors in the homepage's three-column layout.</li>
+                <li>Closing the modal triggers a refresh of the active-archetype count shown next to the Manage button.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2><span class="step">3.</span>Browser — filtered lobby on the homepage</h2>
+            <p>
+                The available-lobbies endpoint now returns each lobby's <code>archetypeFilter</code> alongside its
+                existing fields. Lobby browser cards render an extra <strong>Allowed Decks (N)</strong> button under
+                the host's leader + base preview — discoverable but not noisy, so non-filtered lobbies render
+                identically to before.
+            </p>
+            <figure>
+                <img src="screenshots/04-lobby-browser-card.png" alt="Lobby browser card with Allowed Decks button" />
+                <figcaption>The Allowed Decks button sits under the host's leader / base thumbnails</figcaption>
+            </figure>
+        </section>
+
+        <section>
+            <h2><span class="step">4.</span>Browser — Allowed Archetypes detail modal</h2>
+            <p>
+                Clicking <em>Allowed Decks (N)</em> opens a read-only detail modal that renders the host's filter as
+                the same leader-thumbnail + base-tile rows the host saw while configuring it. The grid auto-fills
+                1 / 2 / 3+ columns based on viewport width; inside each cell a CSS container query flips the row
+                between an inline layout and a stacked one so leader / base names never truncate.
+            </p>
+            <figure>
+                <img src="screenshots/05-allowed-archetypes-modal.png" alt="Allowed Archetypes detail modal" />
+                <figcaption>Read-only detail view — same archetype rendering as the host's editor, no controls</figcaption>
+            </figure>
+            <ul class="notes">
+                <li>Rendering reuses <code>ArchetypeRow</code> with an <code>isReadOnly</code> prop that hides the checkbox, edit button, and selection indicator.</li>
+                <li>The modal also Portals to <code>document.body</code> to dodge ancestor transform stacking contexts.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2><span class="step">5.</span>Joiner — Join Filtered Lobby modal</h2>
+            <p>
+                A joiner clicking <em>Join</em> on a filtered lobby opens a modal instead of being sent straight to
+                the lobby page. The modal lists the host's allowed archetypes — the same rendering used elsewhere —
+                and asks the joiner to pick a deck before the server admits them.
+            </p>
+            <figure>
+                <img src="screenshots/06-join-modal-default.png" alt="Join Filtered Lobby modal — Saved deck mode" />
+                <figcaption>Default state — saved-deck mode, with the first matching deck pre-selected</figcaption>
+            </figure>
+            <ul class="notes">
+                <li>Decks are loaded via the same <code>retrieveDecksForUser</code> path as the matchmaking-queue form (logged-in users hit <code>/api/get-decks</code>, anonymous users fall back to <code>localStorage</code>).</li>
+                <li>Anonymous joiners can have saved decks too — the modal renders <em>No saved decks found</em> as a disabled menu item when the list is empty, mirroring the queue UX.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2><span class="step">6.</span>Joiner — match-aware saved-deck dropdown</h2>
+            <p>
+                Every saved deck is shown in the dropdown, but ones that don't satisfy the host's filter are
+                disabled and tagged <em>"doesn't match filter"</em>. Sort order puts matching decks first, then
+                favourites within each group; when the lookup data finishes loading the modal auto-selects the
+                first matching deck (in case the initial pre-selection landed on a non-matching one).
+            </p>
+            <figure>
+                <img src="screenshots/07-join-modal-dropdown.png" alt="Saved deck dropdown showing match / no-match" />
+                <figcaption>Match check uses the deck's leader id + the base's aspect data from the shared lookup</figcaption>
+            </figure>
+            <ul class="notes">
+                <li>Match logic lives in <code>JoinFilteredLobbyModal</code> and mirrors the BE's <code>archetypeMatchesOpponent</code> — but the BE is still the source of truth at submit time.</li>
+                <li>Base aspects are derived from the shared <code>useArchetypeLookup</code> hook, which caches the <code>/api/all-base-types</code> response per page load.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2><span class="step">7.</span>Joiner — new deck link / JSON</h2>
+            <p>
+                For joiners without a saved deck (or who want to use a deck that isn't saved), a second radio
+                exposes a textarea that accepts an SWU deck link or raw JSON. The same submit path is used —
+                the deck is fetched / parsed and posted to <code>/api/join-lobby</code>.
+            </p>
+            <figure>
+                <img src="screenshots/08-join-modal-new-deck.png" alt="New deck link / JSON mode" />
+                <figcaption>Same submission path; the textarea accepts any URL the existing deck-import code understands</figcaption>
+            </figure>
+        </section>
+
+        <section>
+            <h2><span class="step">8.</span>Joiner — rejection from a mismatching deck</h2>
+            <p>
+                The BE re-runs the archetype check at <code>/api/join-lobby</code>: full deck validation against the
+                lobby's format + card pool, then the leader + base check against the host's filter. If the deck doesn't
+                match any active archetype, the join request is rejected with a 400 and a clear message; the modal
+                surfaces that message inline so the joiner can switch decks without losing context.
+            </p>
+            <figure>
+                <img src="screenshots/09-join-rejected.png" alt="Rejection error displayed inline in the modal" />
+                <figcaption>BE-side rejection — joiner stays in the modal and can pick a different deck</figcaption>
+            </figure>
+            <ul class="notes">
+                <li>Link-based lobby joins (the <code>?lobbyId=…</code> URL shared from inside a lobby) are blocked for filtered lobbies on the BE — they bypass the pre-join deck check.</li>
+                <li>Successful joins stash the validated deck on the user's lobby-map entry; the existing socket-connection handler picks it up so no follow-up <code>changeDeck</code> message is needed.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Under the hood</h2>
+            <p class="lede">
+                The integration moved from the matchmaking queue to the lobby model. Shared archetype types and the
+                core matching function live in <code>server/utils/archetypeFilter.ts</code>; the queue-side
+                <code>leaderArchetypeFilter</code> rule is gone.
+            </p>
+            <ul class="notes">
+                <li><strong>Lobby model</strong> gains <code>archetypeFilter: OpponentArchetype[] | null</code>. Set at create, immutable afterwards.</li>
+                <li><strong><code>POST /api/create-lobby</code></strong> accepts an optional <code>archetypeFilter</code> on the body and validates shape (non-empty array, each entry has a string <code>leaderId</code>, rejected for private lobbies).</li>
+                <li><strong><code>POST /api/join-lobby</code></strong> requires a <code>deck</code> when the target lobby is filtered, runs <code>processDeckValidation</code>, checks <code>deckMatchesArchetypeFilter</code>, and stashes the validated deck for socket-connection pickup. Non-filtered lobbies keep their existing deck-less join.</li>
+                <li><strong><code>GET /api/available-lobbies</code></strong> returns each lobby's full <code>archetypeFilter</code> so the FE can render rules + the Allowed Archetypes detail modal without a follow-up request.</li>
+                <li><strong>Spec coverage</strong>: <code>test/server/utils/archetypeFilter.spec.ts</code> (13 cases) covers the matching helper across leader-only / aspect / specific-baseType / disabled-archetype branches.</li>
+            </ul>
+        </section>
+    </main>
+    <footer>
+        Karabast — Filtered Lobbies · feature walkthrough
+    </footer>
+</body>
+</html>
